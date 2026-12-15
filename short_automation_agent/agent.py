@@ -65,10 +65,38 @@ def create_job(title: str, duration: int, story: str) -> None:
 
 
 def list_jobs() -> None:
-    for job in load_jobs():
+    jobs = load_jobs()
+    for job in jobs:
         print(f'{job["id"][:8]}  {job["status"]:<14}  {job["duration_seconds"]:>2}s  {job["title"]}')
-    if not STORE.exists() or not load_jobs():
+    if not jobs:
         print("No production jobs yet.")
+
+
+def advance_job(job_id: str, approve: bool) -> None:
+    jobs = load_jobs()
+    job = next((item for item in jobs if item["id"].startswith(job_id)), None)
+    if job is None:
+        raise SystemExit("Job not found. Use 'list' to view job IDs.")
+    current = job["status"]
+    if current in {"PUBLISHED", "PUBLISH_READY"}:
+        raise SystemExit("Publishing is not implemented. The agent will not publish content.")
+    index = STATES.index(current)
+    if index >= STATES.index("PUBLISH_READY"):
+        raise SystemExit("Job cannot advance further.")
+    next_state = STATES[index + 1]
+    approval_states = {"SCRIPT_REVIEW", "QC_REVIEW"}
+    if current in approval_states and not approve:
+        raise SystemExit(f"Human approval required to move from {current}. Re-run with --approve.")
+    if current == "RENDER_READY":
+        raise SystemExit("A real render integration is required; manual status advancement is disabled.")
+    if current == "RENDERED":
+        raise SystemExit("Attach and verify a real rendered artifact before QC; artifact verification is not implemented yet.")
+    job["status"] = next_state
+    job["updated_at"] = now()
+    if current in approval_states:
+        job["approval_log"].append({"stage": current, "approved_at": now(), "approved_by": "local_operator"})
+    save_jobs(jobs)
+    print(f'{job["id"][:8]}: {current} -> {next_state}')
 
 
 def main() -> None:
@@ -80,6 +108,9 @@ def main() -> None:
     create.add_argument("--duration", type=int, default=75)
     create.add_argument("--story", required=True)
     sub.add_parser("list")
+    advance = sub.add_parser("advance", help="Advance one workflow stage")
+    advance.add_argument("--id", required=True, help="Full or unique job ID prefix")
+    advance.add_argument("--approve", action="store_true", help="Record explicit human approval at review gates")
     args = parser.parse_args()
 
     if args.command == "init":
@@ -88,6 +119,8 @@ def main() -> None:
         create_job(args.title, args.duration, args.story)
     elif args.command == "list":
         list_jobs()
+    elif args.command == "advance":
+        advance_job(args.id, args.approve)
 
 
 if __name__ == "__main__":
