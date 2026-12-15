@@ -1,0 +1,24 @@
+# Example policy for short_automation_agent. No secrets in this file.
+studio: "Drama & Entertainment™"
+agent_name: "short_automation_agent"
+defaults:
+  target_duration_seconds: 75
+  min_duration_seconds: 60
+  max_duration_seconds: 90
+  aspect_ratio: "9:16"
+  output_resolution: "1080x1920"
+  monthly_spend_limit_usd: 100
+  monthly_episode_target: 30
+  stretch_episode_target: 50
+safety:
+  auto_publish: false
+  require_script_approval: true
+  require_final_video_approval: true
+  require_publish_approval: true
+  allow_paid_generation_without_approval: false
+  allow_source_deletion: false
+platforms:
+  tiktok: { enabled: false }
+  youtube_shorts: { enabled: false }
+  facebook_reels: { enabled: false }
+  instagram_reels: { enabled: false }
